@@ -19,7 +19,7 @@ export interface OgStrings {
   description: string;
   /** og:description / twitter:description (share one string). */
   ogDescription: string;
-  /** og:image:alt / twitter:image:alt (share one string). og:image itself is language-neutral. */
+  /** og:image:alt / twitter:image:alt (share one string). */
   imageAlt: string;
   /** og:locale, e.g. "de_DE". */
   ogLocale: string;
@@ -83,6 +83,8 @@ export const OG: Record<OgLang, OgStrings> = {
     htmlLang: "pt",
   },
 };
+
+export const ogImage = (lang: OgLang): string => `/brand/herebee-social-card-${lang}.jpg`;
 
 /**
  * Pick the best-supported language from a raw `Accept-Language` header, e.g.

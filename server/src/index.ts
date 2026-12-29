@@ -12,7 +12,7 @@ import { extname, join, normalize, resolve, sep } from "node:path";
 import { randomBytes } from "node:crypto";
 import { WebSocketServer, type WebSocket } from "ws";
 import { clientMessageSchema, ROOM_ID_LENGTH } from "../../shared/messages.js";
-import { negotiate, OG } from "../../shared/og.js";
+import { negotiate, OG, ogImage } from "../../shared/og.js";
 import { createCrashHandler, crashOptionsFromEnv } from "./crash.js";
 import { envInt } from "./env.js";
 import { isValidRoomId } from "./roomId.js";
@@ -132,6 +132,7 @@ const MIME: Record<string, string> = {
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
   ".webp": "image/webp",
   ".pbf": "application/x-protobuf",
   ".pmtiles": "application/octet-stream",
@@ -404,6 +405,8 @@ function localizeHtml(html: string, lang: keyof typeof OG): string {
     .join(dst.ogDescription)
     .split(src.imageAlt)
     .join(dst.imageAlt)
+    .split(ogImage("en"))
+    .join(ogImage(lang))
     .split(`content="${src.ogLocale}"`)
     .join(`content="${dst.ogLocale}"`)
     .split(`lang="${src.htmlLang}"`)
