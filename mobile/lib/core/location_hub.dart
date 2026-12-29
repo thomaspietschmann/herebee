@@ -25,7 +25,11 @@ abstract class LocationPlatform {
     required bool lowPower,
   });
 
-  Future<void> updateNotification({required String notificationTitle, required String notificationBody});
+  Future<void> updateNotification({
+    required String notificationTitle,
+    required String notificationBody,
+    required String notificationStopLabel,
+  });
 
   Future<bool> isSharing();
 }
@@ -73,8 +77,16 @@ class PluginLocationPlatform implements LocationPlatform {
       );
 
   @override
-  Future<void> updateNotification({required String notificationTitle, required String notificationBody}) =>
-      HereBeeLocation.updateNotification(notificationTitle: notificationTitle, notificationBody: notificationBody);
+  Future<void> updateNotification({
+    required String notificationTitle,
+    required String notificationBody,
+    required String notificationStopLabel,
+  }) =>
+      HereBeeLocation.updateNotification(
+        notificationTitle: notificationTitle,
+        notificationBody: notificationBody,
+        notificationStopLabel: notificationStopLabel,
+      );
 
   @override
   Future<bool> isSharing() => HereBeeLocation.isSharing();
@@ -188,6 +200,12 @@ class LocationHub {
         await _announce();
       });
 
+  Future<void> relabel(SharingNotice notice) => _serial(() async {
+        if (_holders.isEmpty) return;
+        _notice = notice;
+        await _announce();
+      });
+
   Future<void> _apply() async {
     final next = merge(_holders.values);
     if (next == _applied) return;
@@ -205,6 +223,7 @@ class LocationHub {
     await _platform.updateNotification(
       notificationTitle: notice.title,
       notificationBody: notice.body(_holders.length),
+      notificationStopLabel: notice.stopLabel,
     );
   }
 }

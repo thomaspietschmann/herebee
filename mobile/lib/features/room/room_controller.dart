@@ -107,11 +107,18 @@ class RoomController extends ChangeNotifier {
 
   /// Drives which nickname set is used, exactly as the browser's device locale
   /// does. Peers may therefore see different (but stable) names for each other.
-  final String languageCode;
+  String languageCode;
 
   /// Localized "(you)". Appended to our own bee so you can spot yourself among
   /// a dozen identical-looking markers.
-  final String youSuffix;
+  String youSuffix;
+
+  void setLanguage({required String languageCode, required String youSuffix}) {
+    if (_disposed || (languageCode == this.languageCode && youSuffix == this.youSuffix)) return;
+    this.languageCode = languageCode;
+    this.youSuffix = youSuffix;
+    notifyListeners();
+  }
 
   RoomKeys? _keys;
   NetClient? _net;

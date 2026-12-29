@@ -72,7 +72,11 @@ class FakePlatform implements LocationPlatform {
   }) async {}
 
   @override
-  Future<void> updateNotification({required String notificationTitle, required String notificationBody}) async {}
+  Future<void> updateNotification({
+    required String notificationTitle,
+    required String notificationBody,
+    required String notificationStopLabel,
+  }) async {}
 
   @override
   Future<bool> isSharing() async => running;

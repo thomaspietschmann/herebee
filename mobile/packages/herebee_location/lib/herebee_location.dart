@@ -192,10 +192,12 @@ class HereBeeLocation {
   static Future<void> updateNotification({
     required String notificationTitle,
     required String notificationBody,
+    required String notificationStopLabel,
   }) =>
       _methods.invokeMethod<void>('updateNotification', {
         'notificationTitle': notificationTitle,
         'notificationBody': notificationBody,
+        'notificationStopLabel': notificationStopLabel,
       });
 
   /// True while the platform is actively producing fixes.

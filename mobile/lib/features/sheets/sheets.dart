@@ -332,6 +332,10 @@ Future<void> showInfoSheet(BuildContext context, {RoomController? controller}) =
               const SizedBox(height: 10),
               _MapThemePicker(controller: controller),
               const SizedBox(height: 20),
+              Text(l.language, style: _h2(context)),
+              const SizedBox(height: 10),
+              _LanguagePicker(storage: controller.storage),
+              const SizedBox(height: 20),
               Text(l.serverTitle, style: _h2(context)),
               const SizedBox(height: 10),
               _ServerSetting(controller: controller),
@@ -805,6 +809,55 @@ Future<bool> isHereBeeServer(String origin, {HttpClient? client}) async {
     return false;
   } finally {
     if (client == null) http.close(force: true);
+  }
+}
+
+class _LanguagePicker extends StatelessWidget {
+  const _LanguagePicker({required this.storage});
+
+  final Storage storage;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final t = _tk(context);
+    Widget option(Locale? locale, Locale? current) {
+      final active = locale == current;
+      return Semantics(
+        button: true,
+        selected: active,
+        child: GestureDetector(
+          key: ValueKey('language-${locale?.languageCode ?? 'auto'}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => unawaited(storage.setLanguage(locale)),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+            decoration: BoxDecoration(
+              color: active ? t.beacon : t.ink,
+              borderRadius: BorderRadius.circular(t.pillRadius),
+              border: Border.all(color: active ? t.beacon : t.hair),
+              boxShadow: active ? t.chromeGlow : null,
+            ),
+            child: Text(
+              locale == null ? l.languageAuto : lookupL(locale).languageName,
+              style: TextStyle(color: active ? t.ink : t.muted, fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ValueListenableBuilder<Locale?>(
+      valueListenable: storage.languageListenable,
+      builder: (context, current, _) => Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          option(null, current),
+          for (final locale in L.supportedLocales) option(locale, current),
+        ],
+      ),
+    );
   }
 }
 

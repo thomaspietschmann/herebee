@@ -25,7 +25,7 @@ import {
   secretFromLink,
   setRecentEnabled,
 } from "./recent-rooms.js";
-import { t, applyStaticI18n } from "./i18n.js";
+import { LANG_KEY, applyLangPref, applyStaticI18n, lang, setLangPref, t } from "./i18n.js";
 import type { PeerUpdate, Position } from "./types.js";
 
 /** Great-circle distance in metres between two [lng, lat] points. */
@@ -318,6 +318,28 @@ async function main(): Promise<void> {
     ui.setRoster(sharers, watchers, presence, offlineCount);
   };
 
+  let mapLang = lang;
+  const relocalize = () => {
+    applyStaticI18n();
+    ui.relocalize();
+    ui.setBubblesVisible(bubblesVisible);
+    for (const [s, entry] of roster) {
+      entry.name = rosterName(s);
+      markers.rename(s, entry.name);
+    }
+    refreshRoster();
+    markers.closeMenu();
+    ui.redrawSheet();
+    if (mapLang === lang) return;
+    mapLang = lang;
+    setMapTheme(map, shownTheme);
+  };
+  window.addEventListener("storage", (e) => {
+    if (e.key !== LANG_KEY && e.key !== null) return;
+    applyLangPref(e.newValue);
+    relocalize();
+  });
+
   const markers = new MarkerManager(
     map,
     (s) => onSelect(s),
@@ -346,6 +368,10 @@ async function main(): Promise<void> {
     onToggleBubbles: toggleBubbles,
     mapTheme: () => themePref,
     onMapTheme: setThemePref,
+    onLanguage: (pref) => {
+      setLangPref(pref);
+      relocalize();
+    },
   });
   applyBubbles();
 

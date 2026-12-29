@@ -1,6 +1,6 @@
 /// What this app persists in plain preferences: any names the user typed,
 /// whether their own name is shared, whether speech bubbles are shown, which
-/// map style was picked, whether battery saver is on, and which server new
+/// map style and language were picked, whether battery saver is on, and which server new
 /// rooms use.
 /// The user's own name and its sharing choice are kept per room, so a new room
 /// never knows what they called themselves elsewhere.
@@ -13,10 +13,12 @@
 library;
 
 import 'dart:math';
+import 'dart:ui' show Locale;
 
 import 'package:flutter/foundation.dart';
 
 import '../app_config.dart';
+import '../l10n/app_localizations.dart';
 import 'crypto.dart';
 import 'recent_rooms.dart';
 
@@ -31,6 +33,7 @@ const String _shareNamePrefix = 'herebee.shareName.';
 const String _legacyShareNameKey = 'herebee.shareName';
 const String _bubblesKey = 'herebee.bubbles';
 const String _mapThemeKey = 'herebee.mapTheme';
+const String _languageKey = 'herebee.language';
 const String _powerSaveKey = 'herebee.powerSave';
 
 /// The server new rooms use, when the user chose one.
@@ -163,6 +166,18 @@ class Storage {
       await _prefs.setString(_mapThemeKey, pref.name);
     }
     mapThemeListenable.value = pref;
+  }
+
+  Locale? get language {
+    final code = _prefs.getString(_languageKey);
+    return L.supportedLocales.where((l) => l.languageCode == code).firstOrNull;
+  }
+
+  late final ValueNotifier<Locale?> languageListenable = ValueNotifier(language);
+
+  Future<void> setLanguage(Locale? locale) async {
+    await _setOrRemove(_languageKey, locale?.languageCode);
+    languageListenable.value = language;
   }
 
   bool get powerSave => _prefs.getBool(_powerSaveKey) ?? false;

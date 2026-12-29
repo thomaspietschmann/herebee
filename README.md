@@ -70,6 +70,9 @@ and hot pink with monospace labels and a faint floor grid, on the web
 (`:root[data-map-theme="synthwave"]` in `client/src/style.css`) and in the apps
 (`HereBeeTokens.synthwave` in `mobile/lib/ui/tokens.dart`).
 
+Settings → Sprache picks the UI language. Automatic, the default, follows the
+browser or device and falls back to English. The choice stays on the device.
+
 ## Repository layout
 
 | Path | Contents |

@@ -598,6 +598,26 @@ body {
 .seg-neon[aria-expanded="true"] .seg-caret {
   transform: rotate(180deg);
 }
+.lang-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 18px;
+}
+.lang-opt {
+  padding: 9px 13px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--muted);
+  font: 600 13px/1 var(--sans);
+  cursor: pointer;
+}
+.lang-opt.is-active {
+  border-color: var(--beacon);
+  background: var(--beacon);
+  color: var(--ink);
+}
 .neon-menu {
   display: grid;
   grid-template-columns: 1fr 1fr;

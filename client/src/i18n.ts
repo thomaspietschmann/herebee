@@ -1,15 +1,17 @@
 /**
  * Tiny UI translation layer. All user-facing strings live here, keyed; the rest
- * of the app calls t(key, params?). Language is picked once from the device
- * locale (navigator.language) and is stable for the session — German for de*,
- * else English/Spanish/Italian/French/Portuguese, falling back to English.
+ * of the app calls t(key, params?). Language follows the device locale
+ * (navigator.languages), falling back to English, unless the user picked one in
+ * the settings; it can change while the page is open (see relocalize in main.ts).
  *
  * Strings may contain inline HTML (<strong>, <em>, <code>) because they are
  * inserted via innerHTML in the sheets; keep the markup identical across langs.
  */
 
 export type Lang = "de" | "en" | "es" | "it" | "fr" | "pt";
-const SUPPORTED: readonly Lang[] = ["de", "en", "es", "it", "fr", "pt"];
+export type LangPref = "auto" | Lang;
+export const SUPPORTED: readonly Lang[] = ["de", "en", "es", "it", "fr", "pt"];
+export const LANG_KEY = "herebee.language";
 
 function detectLang(): Lang {
   try {
@@ -24,7 +26,35 @@ function detectLang(): Lang {
   return "en"; // sensible default for non-DACH devices
 }
 
-export const lang: Lang = detectLang();
+function parseLangPref(v: string | null): LangPref {
+  return SUPPORTED.includes(v as Lang) ? (v as Lang) : "auto";
+}
+
+function storedLangPref(): LangPref {
+  try {
+    return parseLangPref(localStorage.getItem(LANG_KEY));
+  } catch {
+    return "auto";
+  }
+}
+
+export let langPref: LangPref = storedLangPref();
+export let lang: Lang = langPref === "auto" ? detectLang() : langPref;
+
+export function applyLangPref(raw: string | null): void {
+  langPref = parseLangPref(raw);
+  lang = langPref === "auto" ? detectLang() : langPref;
+}
+
+export function setLangPref(pref: LangPref): void {
+  applyLangPref(pref);
+  try {
+    if (pref === "auto") localStorage.removeItem(LANG_KEY);
+    else localStorage.setItem(LANG_KEY, pref);
+  } catch {
+    return;
+  }
+}
 
 // German is the source of truth and defines the key set.
 const de = {
@@ -116,6 +146,9 @@ const de = {
   saySend: "Sagen",
   sayClear: "Nachricht entfernen",
   sayClearInput: "Text löschen",
+  language: "Sprache",
+  languageAuto: "Automatisch",
+  languageName: "Deutsch",
   mapTheme: "Kartenstil",
   mapThemeAuto: "Automatisch",
   mapThemeLight: "Hell",
@@ -283,6 +316,9 @@ const en: Record<Key, string> = {
   saySend: "Say",
   sayClear: "Remove message",
   sayClearInput: "Clear",
+  language: "Language",
+  languageAuto: "Automatic",
+  languageName: "English",
   mapTheme: "Map style",
   mapThemeAuto: "Automatic",
   mapThemeLight: "Light",
@@ -443,6 +479,9 @@ const es: Record<Key, string> = {
   saySend: "Decir",
   sayClear: "Quitar mensaje",
   sayClearInput: "Borrar texto",
+  language: "Idioma",
+  languageAuto: "Automático",
+  languageName: "Español",
   mapTheme: "Estilo del mapa",
   mapThemeAuto: "Automático",
   mapThemeLight: "Claro",
@@ -603,6 +642,9 @@ const it: Record<Key, string> = {
   saySend: "Di'",
   sayClear: "Rimuovi messaggio",
   sayClearInput: "Cancella testo",
+  language: "Lingua",
+  languageAuto: "Automatico",
+  languageName: "Italiano",
   mapTheme: "Stile mappa",
   mapThemeAuto: "Automatico",
   mapThemeLight: "Chiaro",
@@ -765,6 +807,9 @@ const fr: Record<Key, string> = {
   saySend: "Dire",
   sayClear: "Retirer le message",
   sayClearInput: "Effacer le texte",
+  language: "Langue",
+  languageAuto: "Automatique",
+  languageName: "Français",
   mapTheme: "Style de carte",
   mapThemeAuto: "Automatique",
   mapThemeLight: "Clair",
@@ -925,6 +970,9 @@ const pt: Record<Key, string> = {
   saySend: "Dizer",
   sayClear: "Remover mensagem",
   sayClearInput: "Apagar texto",
+  language: "Idioma",
+  languageAuto: "Automático",
+  languageName: "Português",
   mapTheme: "Estilo do mapa",
   mapThemeAuto: "Automático",
   mapThemeLight: "Claro",
@@ -998,7 +1046,8 @@ const pt: Record<Key, string> = {
 };
 
 /** Exported so scripts/i18n-to-arb.ts can export EVERY language to the native
- *  apps' ARB files. At runtime only DICTS[lang] is ever read. */
+ *  apps' ARB files. At runtime t() reads DICTS[lang]; the language picker also
+ *  reads each language's own name. */
 export const DICTS: Record<Lang, Record<Key, string>> = { de, en, es, it, fr, pt };
 
 /** Translate a key, replacing {name} placeholders from params. */

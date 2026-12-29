@@ -2,7 +2,7 @@
  * View layer: HUD chrome, dock controls, share/info sheets, toasts.
  * Holds no app state beyond the DOM — main.ts drives it.
  */
-import { lang, t } from "./i18n.js";
+import { DICTS, SUPPORTED, lang, langPref, t, type LangPref } from "./i18n.js";
 import { OFFICIAL_ORIGIN, isOfficialOrigin } from "../../shared/server.js";
 import { NEON_NAMES, NEON_THEMES, isNeon, neonSwatch, type MapTheme, type NeonTheme } from "../../shared/map-theme.js";
 
@@ -24,6 +24,7 @@ export interface UIHandlers {
   onToggleBubbles: () => void;
   mapTheme: () => MapThemePref;
   onMapTheme: (pref: MapThemePref) => void;
+  onLanguage: (pref: LangPref) => void;
 }
 
 export type MapThemePref = "auto" | MapTheme;
@@ -73,6 +74,8 @@ export class UI {
   private sheetBody = document.getElementById("sheet-body")!;
   private toastEl = document.getElementById("toast")!;
   private sharing = false;
+  private conn: Conn | null = null;
+  private redraw: (() => void) | null = null;
   private toastTimer = 0;
   private gated = false; // a mandatory sheet (entry gate / invalid link) is open
   private lastSharers: Sharer[] = [];
@@ -107,7 +110,28 @@ export class UI {
     return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
   }
 
+  relocalize(): void {
+    this.shareBtn.title = t("shareLink");
+    this.infoBtn.title = t("infoAria");
+    this.setSharing(this.sharing);
+    if (this.conn) {
+      this.setConnection(this.conn);
+    } else {
+      this.connText.textContent = t("connConnecting");
+      this.connChip.title = t("roomsTitle");
+    }
+  }
+
+  redrawSheet(): void {
+    if (this.sheet.hidden || !this.redraw) return;
+    const panel = this.sheet.querySelector<HTMLElement>(".sheet-panel")!;
+    const scroll = panel.scrollTop;
+    this.redraw();
+    panel.scrollTop = scroll;
+  }
+
   setConnection(state: Conn): void {
+    this.conn = state;
     this.connChip.classList.toggle("is-on", state === "on");
     this.connChip.classList.toggle("is-off", state === "off");
     const label = t(state === "on" ? "connOn" : state === "off" ? "connOff" : "connConnecting");
@@ -176,6 +200,7 @@ export class UI {
       ${watching}`;
     this.paintPips(this.sheetBody);
     this.openSheet();
+    this.redraw = () => this.openParticipants();
     // Tap a participant to fly the map to their marker.
     this.sheetBody.querySelectorAll<HTMLElement>(".party[data-seed]").forEach((el) => {
       el.addEventListener("click", () => {
@@ -228,6 +253,7 @@ export class UI {
       <p class="rooms-note">${t(v.enabled ? "roomsRememberOn" : "roomsRememberOff")}</p>
       ${list}`;
     this.openSheet();
+    this.redraw = () => this.openRooms(h);
     document.getElementById("rooms-new")!.addEventListener("click", () => h.onNew());
     const link = document.getElementById("rooms-link") as HTMLInputElement;
     const invalid = document.getElementById("rooms-invalid")!;
@@ -422,6 +448,7 @@ export class UI {
       </div>`;
     this.gated = true;
     this.openSheet("splash");
+    this.redraw = () => this.openWelcome(onEnter);
     document.getElementById("sheet-close")!.style.display = "none";
     document.getElementById("welcome-ok")!.addEventListener("click", () => {
       this.closeSheet();
@@ -542,6 +569,7 @@ export class UI {
       </div>`;
     this.gated = true;
     this.openSheet();
+    this.redraw = () => this.openInvalidLink();
     document.getElementById("sheet-close")!.style.display = "none";
     document.getElementById("invalid-new")!.addEventListener("click", () => {
       location.assign("/");
@@ -557,6 +585,8 @@ export class UI {
       const [ground, major, highway] = neonSwatch(theme);
       return `<li><button type="button" class="neon-opt${theme === current ? " is-active" : ""}" role="menuitemradio" aria-checked="${theme === current}" data-theme="${theme}"><span class="neon-swatch" data-sw="${ground}|${major}|${highway}"></span>${NEON_NAMES[theme]}</button></li>`;
     };
+    const langOption = (pref: LangPref) =>
+      `<button type="button" class="lang-opt${pref === langPref ? " is-active" : ""}" data-lang="${pref}"${pref === "auto" ? "" : ` lang="${pref}"`} aria-pressed="${pref === langPref}">${pref === "auto" ? t("languageAuto") : DICTS[pref].languageName}</button>`;
     this.sheetBody.innerHTML = `
       <h2>${t("mapTheme")}</h2>
       <div class="segmented segmented-4" role="group" aria-label="${t("mapTheme")}">
@@ -565,6 +595,10 @@ export class UI {
       <ul class="neon-menu" id="neon-menu" role="menu" aria-label="${t("mapThemeSynthwave")}" hidden>
         ${NEON_THEMES.map(neonOption).join("")}
       </ul>
+      <h2 class="sheet-section">${t("language")}</h2>
+      <div class="lang-options" role="group" aria-label="${t("language")}">
+        ${(["auto", ...SUPPORTED] as LangPref[]).map(langOption).join("")}
+      </div>
       <h2 class="sheet-section">${t("serverTitle")}</h2>
       <p class="server-line"><code>${this.esc(location.host)}</code> · ${t(
         isOfficialOrigin(location.origin) ? "serverOfficial" : "serverUnofficial"
@@ -585,6 +619,7 @@ export class UI {
       })}</p>
       <p class="sheet-foot"><button type="button" class="linklike" id="open-legal">${t("legalLink")}</button></p>`;
     this.openSheet();
+    this.redraw = () => this.openInfo();
     this.sheetBody.querySelectorAll<HTMLElement>(".neon-swatch[data-sw]").forEach((el) => {
       const [a, b, c] = el.dataset.sw!.split("|");
       el.style.setProperty("--sw-a", a);
@@ -615,6 +650,12 @@ export class UI {
       el.addEventListener("click", () => pick(el.dataset.theme as MapThemePref));
     });
     neonToggle.addEventListener("click", () => showMenu(neonMenu.hidden));
+    this.sheetBody.querySelectorAll<HTMLElement>(".lang-opt").forEach((el) => {
+      el.addEventListener("click", () => {
+        this.h.onLanguage(el.dataset.lang as LangPref);
+        this.sheetBody.querySelector<HTMLElement>(".lang-opt.is-active")!.focus({ preventScroll: true });
+      });
+    });
     document.getElementById("open-legal")!.addEventListener("click", () => this.openLegal());
   }
 
@@ -678,7 +719,7 @@ export class UI {
 
       <p><strong>In deinem Browser gespeichert</strong></p>
       <p>Im localStorage: der geheime Geräteschlüssel, pro Raum die Namen, die du anderen gegeben hast,
-      dein eigener Name und ob du ihn teilst, sowie deine Einstellungen für Sprechblasen und Kartenstil.
+      dein eigener Name und ob du ihn teilst, sowie deine Einstellungen für Sprechblasen, Kartenstil und Sprache.
       Nur für den offenen Tab (sessionStorage): ein zufälliges Token für die Wiederverbindung, ob du
       gerade teilst, und deine aktuelle Nachricht bis zu ihrem Ablauf. Das ist für die Funktion nötig und
       lässt sich über die Website-Daten des Browsers jederzeit löschen.</p>
@@ -765,7 +806,7 @@ export class UI {
 
       <p><strong>Stored in your browser</strong></p>
       <p>In localStorage: the secret device key, per room the names you gave others, your own name and
-      whether you share it, and your speech bubble and map style settings. For the open tab only
+      whether you share it, and your speech bubble, map style and language settings. For the open tab only
       (sessionStorage): a random reconnect token, whether you are sharing, and your current message until
       it expires. This is needed for the app to work and can be deleted at any time via your browser's
       site data.</p>
@@ -801,11 +842,13 @@ export class UI {
       <button type="button" class="linklike legal-back" id="legal-back">‹ ${t("infoTitle")}</button>
       ${body}`;
     this.openSheet();
+    this.redraw = () => this.openLegal();
     this.sheetBody.scrollTop = 0;
     document.getElementById("legal-back")!.addEventListener("click", () => this.openInfo());
   }
 
   private openSheet(kind?: "splash"): void {
+    this.redraw = null;
     this.sheet.classList.toggle("is-splash", kind === "splash");
     this.sheet.hidden = false;
     this.sheet.querySelector<HTMLElement>(".sheet-panel")!.scrollTop = 0;

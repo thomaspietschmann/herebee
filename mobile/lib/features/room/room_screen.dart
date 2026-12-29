@@ -14,6 +14,7 @@ import 'package:herebee_location/herebee_location.dart';
 import 'package:maplibre/maplibre.dart';
 
 import '../../app_config.dart';
+import '../../core/location_hub.dart';
 import '../../core/names.dart';
 import '../../core/peer_state.dart';
 import '../../core/recent_rooms.dart';
@@ -34,6 +35,12 @@ import 'rooms_session.dart';
 /// Matches the web client's initial view (see client/src/map.ts).
 const Geographic _initialCenter = Geographic(lon: 10.5, lat: 50.6);
 const double _initialZoom = 5.2;
+
+SharingNotice sharingNotice(L l) => SharingNotice(
+      title: l.notifSharingTitle,
+      body: (rooms) => rooms > 1 ? l.notifSharingBodyRooms('$rooms') : l.notifSharingBody,
+      stopLabel: l.notifStop,
+    );
 
 class RoomScreen extends StatefulWidget {
   const RoomScreen({
@@ -69,8 +76,8 @@ class _RoomScreenState extends State<RoomScreen> with WidgetsBindingObserver {
   int _styleGeneration = 0;
   Geographic _mapCenter = _initialCenter;
   double _mapZoom = _initialZoom;
-  String? _styleTheme;
-  String? _styleLoadingTheme;
+  ({String locale, String theme})? _styleKey;
+  ({String locale, String theme})? _styleLoadingKey;
   String? _styleLocale;
   bool _styleLoading = false;
   bool _styleFailed = false;
@@ -133,9 +140,10 @@ class _RoomScreenState extends State<RoomScreen> with WidgetsBindingObserver {
     if (!mounted || _styleLocale == null) return;
     if (_styleRetry?.isActive ?? false) return;
     final theme = _wantTheme();
+    final key = (locale: _styleLocale!, theme: theme);
     if (_styleLoading) {
-      if (_styleLoadingTheme == theme) return;
-    } else if (_style != null && _styleTheme == theme) {
+      if (_styleLoadingKey == key) return;
+    } else if (_style != null && _styleKey == key) {
       return;
     }
     unawaited(_loadStyle(theme));
@@ -144,8 +152,9 @@ class _RoomScreenState extends State<RoomScreen> with WidgetsBindingObserver {
   Future<void> _loadStyle(String theme) async {
     final locale = _styleLocale;
     if (locale == null) return;
+    final key = (locale: locale, theme: theme);
     _styleLoading = true;
-    _styleLoadingTheme = theme;
+    _styleLoadingKey = key;
     _styleRetry?.cancel();
     String? style;
     try {
@@ -153,7 +162,7 @@ class _RoomScreenState extends State<RoomScreen> with WidgetsBindingObserver {
     } on StyleRejected {
       style = null;
     }
-    if (_styleLoadingTheme != theme) return;
+    if (_styleLoadingKey != key) return;
     _styleLoading = false;
     if (!mounted) return;
     if (style == null) {
@@ -172,7 +181,7 @@ class _RoomScreenState extends State<RoomScreen> with WidgetsBindingObserver {
         _styleGeneration++;
       }
       _style = style;
-      _styleTheme = theme;
+      _styleKey = key;
       _styleFailed = false;
     });
     _syncStyle();
@@ -735,12 +744,13 @@ class _RoomScreenState extends State<RoomScreen> with WidgetsBindingObserver {
         return;
     }
 
+    final notice = sharingNotice(l);
     try {
       await c.startSharing(
-        notificationTitle: l.notifSharingTitle,
-        notificationBody: l.notifSharingBody,
-        notificationStopLabel: l.notifStop,
-        notificationBodyRooms: (rooms) => l.notifSharingBodyRooms('$rooms'),
+        notificationTitle: notice.title,
+        notificationBody: notice.body(1),
+        notificationStopLabel: notice.stopLabel,
+        notificationBodyRooms: notice.body,
       );
       _zoomToSelf = true;
       _maybeZoomToSelf();

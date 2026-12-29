@@ -8,6 +8,7 @@ import maplibregl, { type Map as MlMap, type StyleSpecification } from "maplibre
 import { Protocol } from "pmtiles";
 import { layers } from "@protomaps/basemaps";
 import { ADDRESSES_SOURCE, withAddressLayer } from "../../shared/addresses.js";
+import { lang } from "./i18n.js";
 import { themeFlavor, themeSprite, type MapTheme } from "../../shared/map-theme.js";
 
 const DACH_CENTER: [number, number] = [10.5, 50.6];
@@ -32,7 +33,7 @@ function buildStyle(theme: MapTheme): StyleSpecification {
         attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
       },
     },
-    layers: withAddressLayer(layers("protomaps", flavor, { lang: "de" }), flavor) as StyleSpecification["layers"],
+    layers: withAddressLayer(layers("protomaps", flavor, { lang }), flavor) as StyleSpecification["layers"],
   };
 }
 

@@ -9,6 +9,7 @@ class FakePlatform implements LocationPlatform {
   final List<String> calls = [];
   final List<LocationRequest> requests = [];
   final List<String> bodies = [];
+  final List<String> stopLabels = [];
   final StreamController<LocationFix> fixes = StreamController.broadcast();
   final StreamController<LocationStopReason> stopEvents = StreamController.broadcast();
   bool running = false;
@@ -53,8 +54,13 @@ class FakePlatform implements LocationPlatform {
   }
 
   @override
-  Future<void> updateNotification({required String notificationTitle, required String notificationBody}) async {
+  Future<void> updateNotification({
+    required String notificationTitle,
+    required String notificationBody,
+    required String notificationStopLabel,
+  }) async {
     calls.add('notify');
+    stopLabels.add(notificationStopLabel);
     bodies.add(notificationBody);
   }
 
@@ -161,4 +167,17 @@ void main() {
     expect(platform.calls, ['start', 'stop', 'start']);
     expect(platform.running, isTrue);
   });
+
+  test('relabel updates a running notification and does nothing while idle', () async {
+    const german = SharingNotice(title: 'T', body: _germanBody, stopLabel: 'Stopp');
+    await hub.relabel(german);
+    expect(platform.calls, isEmpty);
+    await hub.acquire('a', SendPolicy.foregroundProfile, notice);
+    await hub.relabel(german);
+    expect(platform.calls, ['start', 'notify']);
+    expect(platform.bodies.last, 'Raeume: 1');
+    expect(platform.stopLabels, ['Stopp']);
+  });
 }
+
+String _germanBody(int rooms) => 'Raeume: $rooms';

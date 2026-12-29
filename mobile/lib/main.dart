@@ -24,6 +24,7 @@ import 'app_config.dart';
 import 'core/crash_reporter.dart';
 import 'core/crypto.dart';
 import 'core/deep_links.dart';
+import 'core/location_hub.dart';
 import 'ui/tokens.dart' as tokens;
 import 'core/names.dart';
 import 'core/recent_rooms.dart';
@@ -85,9 +86,10 @@ class HereBeeApp extends StatelessWidget {
     final crashes = this.crashes;
     // The chrome matches the map style, so the app theme follows the stored
     // preference live.
-    return ValueListenableBuilder<MapThemePref>(
-      valueListenable: storage.mapThemeListenable,
-      builder: (context, pref, _) => MaterialApp(
+    return ListenableBuilder(
+      listenable: Listenable.merge([storage.mapThemeListenable, storage.languageListenable]),
+      builder: (context, _) => MaterialApp(
+        locale: storage.languageListenable.value,
         navigatorKey: _navigatorKey,
         builder: crashes == null
             ? null
@@ -105,8 +107,8 @@ class HereBeeApp extends StatelessWidget {
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: L.supportedLocales,
-        theme: themeFor(pref),
-        darkTheme: themeFor(pref, platform: Brightness.dark),
+        theme: themeFor(storage.mapThemeListenable.value),
+        darkTheme: themeFor(storage.mapThemeListenable.value, platform: Brightness.dark),
         home: _RoomHost(storage: storage, recent: recent),
       ),
     );
@@ -138,6 +140,7 @@ class _RoomHostState extends State<_RoomHost> {
   bool _choosing = false;
 
   bool _started = false;
+  String? _languageCode;
 
   void _onSession() {
     if (mounted) setState(() {});
@@ -146,9 +149,24 @@ class _RoomHostState extends State<_RoomHost> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final languageCode = Localizations.localeOf(context).languageCode;
+    if (languageCode != _languageCode) {
+      final changed = _languageCode != null;
+      _languageCode = languageCode;
+      if (changed) WidgetsBinding.instance.addPostFrameCallback((_) => _relocalize());
+    }
     if (_started) return;
     _started = true;
     unawaited(_start());
+  }
+
+  void _relocalize() {
+    if (!mounted) return;
+    final l = L.of(context);
+    for (final room in _session.joined) {
+      _session[room]?.setLanguage(languageCode: l.localeName, youSuffix: l.youSuffix);
+    }
+    unawaited(LocationHub.instance.relabel(sharingNotice(l)));
   }
 
   Future<void> _start() async {

@@ -129,6 +129,7 @@ class HerebeeLocationPlugin :
                 LocationForegroundService.current?.updateNotification(
                     call.argument<String>("notificationTitle") ?: "",
                     call.argument<String>("notificationBody") ?: "",
+                    call.argument<String>("notificationStopLabel"),
                 )
                 result.success(null)
             }

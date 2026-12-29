@@ -148,8 +148,9 @@ class LocationForegroundService : Service(), LocationListener {
         }
     }
 
-    fun updateNotification(title: String, body: String) {
+    fun updateNotification(title: String, body: String, newStopLabel: String?) {
         if (!isRunning) return
+        if (newStopLabel != null) stopLabel = newStopLabel
         val built = buildNotification(title, body, stopLabel)
         notification = built
         (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, built)
@@ -201,14 +202,12 @@ class LocationForegroundService : Service(), LocationListener {
 
     private fun buildNotification(title: String, body: String, stopLabel: String): Notification {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, title, NotificationManager.IMPORTANCE_LOW).apply {
-                    description = body
-                    setShowBadge(false)
-                },
-            )
-        }
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, title, NotificationManager.IMPORTANCE_LOW).apply {
+                description = body
+                setShowBadge(false)
+            },
+        )
 
         val stopIntent = PendingIntent.getService(
             this,
